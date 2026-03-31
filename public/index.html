@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PICO API Tester</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; background: #f5f5f5; }
+    h1 { margin: 0 0 0.5rem; font-size: 1.5rem; }
+    .header { background: #fff; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .header p { margin: 0; color: #666; font-size: 0.9rem; }
+    .card { background: #fff; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .card h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+    .card .desc { color: #666; font-size: 0.85rem; margin-bottom: 0.75rem; }
+    .form-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-bottom: 0.5rem; }
+    .form-row label { min-width: 140px; font-size: 0.9rem; }
+    .form-row input, .form-row select { padding: 0.4rem 0.6rem; border: 1px solid #ccc; border-radius: 4px; font-size: 0.9rem; }
+    button { padding: 0.5rem 1rem; border-radius: 4px; border: none; font-size: 0.9rem; cursor: pointer; }
+    button.primary { background: #2563eb; color: #fff; }
+    button.primary:hover { background: #1d4ed8; }
+    button.secondary { background: #e5e7eb; color: #374151; }
+    button.secondary:hover { background: #d1d5db; }
+    .response { margin-top: 0.75rem; padding: 0.75rem; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 0.8rem; white-space: pre-wrap; word-break: break-all; max-height: 300px; overflow: auto; }
+    .response.error { background: #fef2f2; border-color: #fecaca; }
+    .response.empty { color: #9ca3af; }
+    .status { font-size: 0.85rem; margin-top: 0.5rem; }
+    .status.connected { color: #059669; }
+    .status.disconnected { color: #dc2626; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>PICO API Tester</h1>
+    <p>Run Ping first to establish connection, then use any API below.</p>
+    <div class="form-row">
+      <label for="baseUrl">Base URL</label>
+      <input type="text" id="baseUrl" placeholder="http://192.168.1.137:8080" style="width: 280px;">
+      <button type="button" class="primary" id="btnPing">Ping</button>
+    </div>
+    <div class="status disconnected" id="pingStatus">Not connected. Click Ping to connect.</div>
+    <div id="resPing" class="response empty" style="margin-top: 0.75rem;">—</div>
+  </div>
+
+  <div class="card">
+    <h2>1. Transaction</h2>
+    <p class="desc">Initiate a payment (sale).</p>
+    <div class="form-row">
+      <label for="txAmount">Amount</label>
+      <input type="number" id="txAmount" value="1" min="0" step="0.01">
+      <label for="txOrderCheck">Order check number</label>
+      <input type="number" id="txOrderCheck" value="1">
+      <label for="txSourceId">Source transaction ID</label>
+      <input type="text" id="txSourceId" placeholder="e.g. UUID">
+      <label for="txType">Type</label>
+      <select id="txType"><option value="sale">sale</option></select>
+      <button type="button" class="primary" id="btnTransaction">Send transaction</button>
+    </div>
+    <div id="resTransaction" class="response empty">—</div>
+  </div>
+
+  <div class="card">
+    <h2>2. Cancel transaction</h2>
+    <p class="desc">Cancel an in-progress transaction by source transaction ID.</p>
+    <div class="form-row">
+      <label for="cancelSourceId">Source transaction ID</label>
+      <input type="text" id="cancelSourceId" placeholder="e.g. UUID">
+      <button type="button" class="primary" id="btnCancelTx">Cancel transaction</button>
+    </div>
+    <div id="resCancelTx" class="response empty">—</div>
+  </div>
+
+  <div class="card">
+    <h2>3. Reconciliation</h2>
+    <p class="desc">Run a reconciliation.</p>
+    <div class="form-row">
+      <label for="reconId">Reconcile ID</label>
+      <input type="text" id="reconId" placeholder="e.g. UUID">
+      <button type="button" class="primary" id="btnReconciliation">Run reconciliation</button>
+    </div>
+    <div id="resReconciliation" class="response empty">—</div>
+  </div>
+
+  <div class="card">
+    <h2>4. Get transaction history</h2>
+    <p class="desc">Fetch paginated transaction list by date range.</p>
+    <div class="form-row">
+      <label for="thPage">Page</label>
+      <input type="number" id="thPage" value="1" min="1">
+      <label for="thPageSize">Page size</label>
+      <input type="number" id="thPageSize" value="20" min="1">
+      <label for="thStart">Start date</label>
+      <input type="datetime-local" id="thStart">
+      <label for="thEnd">End date</label>
+      <input type="datetime-local" id="thEnd">
+      <button type="button" class="primary" id="btnTxHistory">Get history</button>
+    </div>
+    <div id="resTxHistory" class="response empty">—</div>
+  </div>
+
+  <div class="card">
+    <h2>5. Get transaction by UUID</h2>
+    <p class="desc">Fetch a single transaction by source transaction ID.</p>
+    <div class="form-row">
+      <label for="txUuid">Source transaction ID / UUID</label>
+      <input type="text" id="txUuid" placeholder="e.g. UUID">
+      <button type="button" class="primary" id="btnTxByUuid">Get transaction</button>
+    </div>
+    <div id="resTxByUuid" class="response empty">—</div>
+  </div>
+
+  <div class="card">
+    <h2>6. Get reconciliation history</h2>
+    <p class="desc">Fetch paginated reconciliation list by date range.</p>
+    <div class="form-row">
+      <label for="rhPage">Page</label>
+      <input type="number" id="rhPage" value="1" min="1">
+      <label for="rhPageSize">Page size</label>
+      <input type="number" id="rhPageSize" value="20" min="1">
+      <label for="rhStart">Start date</label>
+      <input type="datetime-local" id="rhStart">
+      <label for="rhEnd">End date</label>
+      <input type="datetime-local" id="rhEnd">
+      <button type="button" class="primary" id="btnReconHistory">Get history</button>
+    </div>
+    <div id="resReconHistory" class="response empty">—</div>
+  </div>
+
+  <div class="card">
+    <h2>7. Get reconciliation by UUID</h2>
+    <p class="desc">Fetch a single reconciliation by reconcile ID.</p>
+    <div class="form-row">
+      <label for="reconUuid">Reconcile ID</label>
+      <input type="text" id="reconUuid" placeholder="e.g. UUID">
+      <button type="button" class="primary" id="btnReconByUuid">Get reconciliation</button>
+    </div>
+    <div id="resReconByUuid" class="response empty">—</div>
+  </div>
+
+  <script>
+    const API = '/api';
+    function setResponse(elId, data, isError) {
+      const el = document.getElementById(elId);
+      el.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+      el.className = 'response' + (isError ? ' error' : '');
+      if (!data) el.classList.add('empty');
+      else el.classList.remove('empty');
+    }
+    function copyResponse(elId) {
+      const el = document.getElementById(elId);
+      if (el.textContent && el.textContent !== '—') navigator.clipboard.writeText(el.textContent);
+    }
+    async function req(route, body) {
+      const baseUrl = document.getElementById('baseUrl').value.trim();
+      const payload = body ? { ...body } : {};
+      if (baseUrl && route === '/ping') payload.baseUrl = baseUrl;
+      const res = await fetch(API + route, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      return data;
+    }
+    function setPingStatus(connected) {
+      const el = document.getElementById('pingStatus');
+      el.textContent = connected ? 'Connected. Communication key obtained.' : 'Not connected. Click Ping to connect.';
+      el.className = 'status ' + (connected ? 'connected' : 'disconnected');
+    }
+    async function loadConfig() {
+      try {
+        const res = await fetch(API + '/config');
+        const c = await res.json();
+        if (c.baseUrl && !document.getElementById('baseUrl').value) document.getElementById('baseUrl').value = c.baseUrl;
+        setPingStatus(c.hasSession);
+      } catch (_) {}
+    }
+    function defaultDatetime(offsetDays = 0) {
+      const d = new Date();
+      if (offsetDays) d.setDate(d.getDate() + offsetDays);
+      return d.toISOString().slice(0, 16);
+    }
+    document.getElementById('thStart').value = defaultDatetime(-30);
+    document.getElementById('thEnd').value = defaultDatetime();
+    document.getElementById('rhStart').value = defaultDatetime(-30);
+    document.getElementById('rhEnd').value = defaultDatetime();
+
+    document.getElementById('btnPing').onclick = async () => {
+      try {
+        const data = await req('/ping');
+        setPingStatus(true);
+        setResponse('resPing', data);
+      } catch (e) {
+        setPingStatus(false);
+        setResponse('resPing', e.message, true);
+      }
+    };
+
+    document.getElementById('btnTransaction').onclick = async () => {
+      try {
+        const data = await req('/transaction', {
+          amount: Number(document.getElementById('txAmount').value),
+          orderCheckNumber: Number(document.getElementById('txOrderCheck').value),
+          sourceTransactionId: document.getElementById('txSourceId').value.trim(),
+          transactionType: document.getElementById('txType').value,
+        });
+        setResponse('resTransaction', data);
+      } catch (e) {
+        setResponse('resTransaction', e.message, true);
+      }
+    };
+    document.getElementById('btnCancelTx').onclick = async () => {
+      try {
+        const data = await req('/cancelTransaction', {
+          sourceTransactionId: document.getElementById('cancelSourceId').value.trim(),
+        });
+        setResponse('resCancelTx', data);
+      } catch (e) {
+        setResponse('resCancelTx', e.message, true);
+      }
+    };
+    document.getElementById('btnReconciliation').onclick = async () => {
+      try {
+        const data = await req('/reconciliation', {
+          reconcileId: document.getElementById('reconId').value.trim(),
+        });
+        setResponse('resReconciliation', data);
+      } catch (e) {
+        setResponse('resReconciliation', e.message, true);
+      }
+    };
+    document.getElementById('btnTxHistory').onclick = async () => {
+      try {
+        const data = await req('/getTransactionHistory', {
+          page: Number(document.getElementById('thPage').value),
+          pageSize: Number(document.getElementById('thPageSize').value),
+          startDate: document.getElementById('thStart').value ? new Date(document.getElementById('thStart').value).toISOString().slice(0, 19) : undefined,
+          endDate: document.getElementById('thEnd').value ? new Date(document.getElementById('thEnd').value).toISOString().slice(0, 19) : undefined,
+        });
+        setResponse('resTxHistory', data);
+      } catch (e) {
+        setResponse('resTxHistory', e.message, true);
+      }
+    };
+    document.getElementById('btnTxByUuid').onclick = async () => {
+      try {
+        const id = document.getElementById('txUuid').value.trim();
+        const data = await req('/getTransactionByUUID', { sourceTransactionId: id });
+        setResponse('resTxByUuid', data);
+      } catch (e) {
+        setResponse('resTxByUuid', e.message, true);
+      }
+    };
+    document.getElementById('btnReconHistory').onclick = async () => {
+      try {
+        const data = await req('/getReconciliationHistory', {
+          page: Number(document.getElementById('rhPage').value),
+          pageSize: Number(document.getElementById('rhPageSize').value),
+          startDate: document.getElementById('rhStart').value ? new Date(document.getElementById('rhStart').value).toISOString().slice(0, 19) : undefined,
+          endDate: document.getElementById('rhEnd').value ? new Date(document.getElementById('rhEnd').value).toISOString().slice(0, 19) : undefined,
+        });
+        setResponse('resReconHistory', data);
+      } catch (e) {
+        setResponse('resReconHistory', e.message, true);
+      }
+    };
+    document.getElementById('btnReconByUuid').onclick = async () => {
+      try {
+        const data = await req('/getReconciliationByUUID', {
+          reconcileId: document.getElementById('reconUuid').value.trim(),
+        });
+        setResponse('resReconByUuid', data);
+      } catch (e) {
+        setResponse('resReconByUuid', e.message, true);
+      }
+    };
+
+    loadConfig();
+  </script>
+</body>
+</html>

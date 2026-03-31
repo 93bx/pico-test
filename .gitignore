@@ -1,0 +1,6 @@
+node_modules/
+.env
+*.log
+.DS_Store
+PICO-POS-Testing-Results.md
+package-lock.json
